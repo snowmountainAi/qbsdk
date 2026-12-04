@@ -6,10 +6,10 @@ Database migration and seeding tools for QwikBuild projects. Runs SQL migrations
 
 ```bash
 # From GitHub release
-npm install https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.0/qbsdk-db-tools-1.0.0.tgz
+npm install https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.2/qwikbuild-qbsdk-db-tools-1.0.2.tgz
 
 # Or add to package.json
-"@qwikbuild/qbsdk-db-tools": "https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.0/qbsdk-db-tools-1.0.0.tgz"
+"@qwikbuild/qbsdk-db-tools": "https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.2/qwikbuild-qbsdk-db-tools-1.0.2.tgz"
 ```
 
 ## Commands
