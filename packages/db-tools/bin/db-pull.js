@@ -9,6 +9,7 @@
 // so the pull never falls through to the Neon websocket driver, which can hang
 // with no output. The pull also has a time limit (DB_PULL_TIMEOUT_SECONDS,
 // default 150) and keeps its output, so a failure always says why.
+// After the pull, schema.ts is repaired so it type-checks (see lib/repair-schema.js).
 
 import { stat } from "fs/promises";
 import { createWriteStream } from "fs";
@@ -16,6 +17,7 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { spawn } from "child_process";
 import dotenv from "dotenv";
+import { repairPulledSchema } from "./lib/repair-schema.js";
 
 console.log("Database Schema Pull Tool");
 console.log("=========================\n");
@@ -157,6 +159,7 @@ async function runDrizzlePull() {
 
 try {
   await runDrizzlePull();
+  repairPulledSchema({ projectRoot, configPath: drizzleConfigPath });
   console.log("\n\x1b[32m✓ Schema pull complete!\x1b[0m");
   process.exit(0);
 } catch (error) {

@@ -55,6 +55,16 @@ npx qb-db-pull
 - bigserial and bigint columns are generated with `{ mode: "number" }`, so rows serialize to JSON.
 - Stops after `DB_PULL_TIMEOUT_SECONDS` (default 150). The full output is kept in
   `<tmpdir>/qb-db-pull.last.log`, and on failure the last lines are printed to stderr.
+- Repairs the pulled `schema.ts` so it type-checks (also done after the pull in `qb-db-migrate`):
+  - Columns drizzle-kit cannot parse (`citext`, `ltree`, ...) come out as `unknown("col")`. Each
+    becomes a `customType` builder defined at the top of the file, for example `qbCitext("email")`.
+  - Tables whose foreign keys form a cycle get `(table): PgTableExtraConfigValue[] => [` and
+    `.references((): AnyPgColumn => X.col)`, which removes TS7022/TS7024 implicit-`any` errors.
+  - Column names, types, constraints and SQL are not changed, and a second run changes nothing.
+  - Then, if `backend/package.json` (or the root `package.json`) has a `schema:fix` script, it runs
+    with the schema path as its argument. Set `QB_DB_PULL_SKIP_APP_FIX=1` to skip it.
+  - The pull fails if `unknown(` is still in the file afterwards.
+  - The schema path is the drizzle config's `out` plus `schema.ts`; `DB_PULL_SCHEMA_PATH` overrides it.
 
 ## Requirements
 

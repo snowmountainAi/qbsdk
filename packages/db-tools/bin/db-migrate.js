@@ -9,6 +9,7 @@ import { readFile, readdir, stat, mkdir } from "fs/promises";
 import { join, resolve } from "path";
 import { spawn } from "child_process";
 import dotenv from "dotenv";
+import { repairPulledSchema } from "./lib/repair-schema.js";
 
 // Suppress EPIPE errors on stdout/stderr — these occur in sandboxed
 // environments (E2B) when the parent closes the pipe before we finish writing.
@@ -211,10 +212,11 @@ console.log("\n🔄 Syncing schema...");
 let schemaSynced = false;
 try {
   await runDrizzlePull();
+  repairPulledSchema({ projectRoot, configPath: join(backendDir, "drizzle.config.ts") });
   schemaSynced = true;
   console.log("\x1b[32m✓ All migrations applied and schema synced!\x1b[0m");
-} catch {
-  console.error("\x1b[33m⚠ Migration successful but schema sync failed.\x1b[0m");
+} catch (error) {
+  console.error(`\x1b[33m⚠ Migration successful but schema sync failed: ${error.message}\x1b[0m`);
 }
 // Output structured summary for parsing
 console.log(`\n__MIGRATION_SUMMARY__:${JSON.stringify({
