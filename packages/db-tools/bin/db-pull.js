@@ -3,11 +3,19 @@
 // qb-db-pull - Pull database schema using drizzle-kit
 // Syncs the TypeScript schema from the database state
 // Usage: qb-db-pull
+//
+// drizzle-kit picks the first Postgres driver it can import: pg, postgres,
+// @vercel/postgres, then @neondatabase/serverless. This package depends on pg
+// so the pull never falls through to the Neon websocket driver, which can hang
+// with no output. The pull runs the drizzle-kit bundled with this package, has a
+// time limit and keeps its output (see lib/drizzle-pull.js).
+// After the pull, schema.ts is repaired so it type-checks (see lib/repair-schema.js).
 
 import { stat } from "fs/promises";
 import { join } from "path";
-import { spawn } from "child_process";
 import dotenv from "dotenv";
+import { repairPulledSchema } from "./lib/repair-schema.js";
+import { runDrizzlePull } from "./lib/drizzle-pull.js";
 
 console.log("Database Schema Pull Tool");
 console.log("=========================\n");
@@ -42,49 +50,9 @@ try {
   process.exit(1);
 }
 
-console.log("Running drizzle-kit pull...\n");
-
-async function runDrizzlePull() {
-  return new Promise((resolve, reject) => {
-    // Cross-platform: use shell:true and pipe 'y' to stdin to auto-confirm prompts
-    const proc = spawn("npx", ["drizzle-kit", "pull", "--config", drizzleConfigPath], {
-      stdio: ["pipe", "pipe", "pipe"],
-      shell: true,
-      cwd: projectRoot,
-      env: env
-    });
-
-    proc.on("error", (error) => {
-      reject(new Error(`Failed to spawn drizzle-kit: ${error.message}`));
-    });
-
-    proc.stdout?.on("data", (data) => process.stdout.write(data));
-    proc.stderr?.on("data", (data) => process.stderr.write(data));
-
-    // Suppress EPIPE errors on stdin — these occur when drizzle-kit closes
-    // its stdin before we stop writing auto-confirm "y\n" below.
-    proc.stdin?.on("error", (err) => {
-      if (err.code === "EPIPE") return; // Expected when child closes stdin
-      console.error(`stdin error: ${err.message}`);
-    });
-
-    // Auto-confirm any prompts by sending 'y' repeatedly
-    const confirmInterval = setInterval(() => {
-      if (proc.stdin?.writable) {
-        proc.stdin.write("y\n");
-      }
-    }, 100);
-
-    proc.on("close", (code) => {
-      clearInterval(confirmInterval);
-      if (code !== 0) reject(new Error(`drizzle-kit pull failed with exit code ${code}`));
-      else resolve();
-    });
-  });
-}
-
 try {
-  await runDrizzlePull();
+  await runDrizzlePull({ projectRoot, configPath: drizzleConfigPath, env });
+  repairPulledSchema({ projectRoot, configPath: drizzleConfigPath });
   console.log("\n\x1b[32m✓ Schema pull complete!\x1b[0m");
   process.exit(0);
 } catch (error) {
