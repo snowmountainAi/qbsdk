@@ -6,10 +6,10 @@ Deployment tools for QwikBuild projects. Deploys Vercel backend servers, fronten
 
 ```bash
 # From GitHub release
-npm install https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v1.0.0/qbsdk-deployment-1.0.0.tgz
+npm install https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.2.8/qwikbuild-qbsdk-deployment-3.2.8.tgz
 
 # Or add to package.json
-"@qwikbuild/qbsdk-deployment": "https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v1.0.0/qbsdk-deployment-1.0.0.tgz"
+"@qwikbuild/qbsdk-deployment": "https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.2.8/qwikbuild-qbsdk-deployment-3.2.8.tgz"
 ```
 
 ## Commands
@@ -51,6 +51,18 @@ npx qb-deploy-server
 - `BACKEND_DIR` — backend folder name (default: `backend`)
 - `VERCEL_DEPLOYMENT_NAME`, `VERCEL_DOMAIN` — defaults for CLI flags
 
+### PUBLIC_* variables
+
+Any non-empty variable named `PUBLIC_<NAME>` (uppercase letters, digits and `_`) in the deploy
+environment, including the root `.env`, is passed to both sides:
+
+- **Backend** (`qb-deploy-server`): added to the Vercel project env under the same name.
+- **Frontend** (`qb-deploy-frontend`): in the build env as `PUBLIC_<NAME>`, and also as
+  `VITE_PUBLIC_<NAME>`, because Vite only exposes `VITE_*` to browser code. Read it with
+  `import.meta.env.VITE_PUBLIC_<NAME>`. A `VITE_PUBLIC_<NAME>` that is already set wins.
+
+They are public by name: they end up in the browser bundle, so never put a secret in one.
+
 ### qb-deploy-frontend
 
 Builds the frontend and deploys it via the AgentQ backend. The backend handles S3 upload and platform notification, so no CDN credentials are needed on the CLI side.
@@ -66,7 +78,9 @@ npx qb-deploy-frontend --full
 **What it does:**
 1. Detects package manager (pnpm > npm > yarn) and build script
 2. Runs the frontend build
-3. Creates a tar.gz archive of the output
+3. Creates a tar.gz archive of the output. If files change while they are being archived (GNU tar
+   exit 1, "file changed as we read it"), the archive is still used; any other tar failure is
+   retried once.
 4. Uploads the archive to the AgentQ backend
 5. Backend extracts, uploads to S3, and notifies the platform
 
