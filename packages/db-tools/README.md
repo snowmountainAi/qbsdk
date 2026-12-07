@@ -6,10 +6,10 @@ Database migration and seeding tools for QwikBuild projects. Runs SQL migrations
 
 ```bash
 # From GitHub release
-npm install https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.2/qwikbuild-qbsdk-db-tools-1.0.2.tgz
+npm install https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.3/qwikbuild-qbsdk-db-tools-1.0.3.tgz
 
 # Or add to package.json
-"@qwikbuild/qbsdk-db-tools": "https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.2/qwikbuild-qbsdk-db-tools-1.0.2.tgz"
+"@qwikbuild/qbsdk-db-tools": "https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.3/qwikbuild-qbsdk-db-tools-1.0.3.tgz"
 ```
 
 ## Commands
@@ -26,7 +26,9 @@ npx qb-db-migrate
 1. Creates `_migrations` tracking table if not exists
 2. Applies pending `.sql` files in order
 3. Records applied migrations
-4. Runs `drizzle-kit pull` to sync TypeScript schema
+4. Runs `drizzle-kit pull` to sync TypeScript schema, with the same driver, time limit and repair
+   as `qb-db-pull` below. If the pull fails or runs past its time limit, the migrations still count
+   as applied: the command exits 0 and its `__MIGRATION_SUMMARY__` line has `"schema_synced": false`.
 
 ### qb-db-seed
 
@@ -50,7 +52,10 @@ npx qb-db-pull
 
 - Uses the `pg` driver (a dependency of this package), so drizzle-kit never falls back to the
   `@neondatabase/serverless` websocket driver, which can hang with no output.
-- Uses drizzle-kit 0.31.8-custom.4, which introspects with 8 connections (`DRIZZLE_KIT_POOL_MAX`)
+- Runs the drizzle-kit bundled with this package (0.31.8-custom.4), not the app's own copy, so apps
+  that pin an older drizzle-kit still get the fast pull. Set `DB_TOOLS_DRIZZLE_KIT=app` to use the
+  app's drizzle-kit instead.
+- drizzle-kit 0.31.8-custom.4 introspects with 8 connections (`DRIZZLE_KIT_POOL_MAX`)
   and returns key columns in order. A 252-table schema far from the database pulls in about 40 s.
 - bigserial and bigint columns are generated with `{ mode: "number" }`, so rows serialize to JSON.
 - Stops after `DB_PULL_TIMEOUT_SECONDS` (default 150). The full output is kept in

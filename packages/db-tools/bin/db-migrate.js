@@ -3,13 +3,15 @@
 // qb-db-migrate - Database migration runner for QwikBuild projects
 // Applies raw SQL migrations from backend/migrations/ using psql
 // Tracks applied migrations in _migrations table
-// Runs drizzle-kit pull after successful migrations
+// Runs drizzle-kit pull after successful migrations. The migrations still count
+// as applied if the pull fails or runs past its time limit (schema_synced: false).
 
 import { readFile, readdir, stat, mkdir } from "fs/promises";
 import { join, resolve } from "path";
 import { spawn } from "child_process";
 import dotenv from "dotenv";
 import { repairPulledSchema } from "./lib/repair-schema.js";
+import { runDrizzlePull } from "./lib/drizzle-pull.js";
 
 // Suppress EPIPE errors on stdout/stderr — these occur in sandboxed
 // environments (E2B) when the parent closes the pipe before we finish writing.
@@ -43,46 +45,6 @@ if (!databaseUrl) {
 }
 
 const PULL_DELAY_SECONDS = parseInt(env.DB_PULL_DELAY_SECONDS || "5", 10);
-
-async function runDrizzlePull() {
-  return new Promise((resolve, reject) => {
-    const configPath = join(backendDir, "drizzle.config.ts");
-    // Cross-platform: use shell:true and pipe 'y' to stdin to auto-confirm prompts
-    const proc = spawn("npx", ["drizzle-kit", "pull", "--config", configPath], {
-      stdio: ["pipe", "pipe", "pipe"],
-      shell: true,
-      cwd: projectRoot,
-      env: env
-    });
-
-    proc.on("error", (error) => {
-      reject(new Error(`Failed to spawn drizzle-kit: ${error.message}`));
-    });
-
-    proc.stdout?.on("data", (data) => process.stdout.write(data));
-    proc.stderr?.on("data", (data) => process.stderr.write(data));
-
-    // Suppress EPIPE errors on stdin — these occur when drizzle-kit closes
-    // its stdin before we stop writing auto-confirm "y\n" below.
-    proc.stdin?.on("error", (err) => {
-      if (err.code === "EPIPE") return; // Expected when child closes stdin
-      console.error(`stdin error: ${err.message}`);
-    });
-
-    // Auto-confirm any prompts by sending 'y' repeatedly
-    const confirmInterval = setInterval(() => {
-      if (proc.stdin?.writable) {
-        proc.stdin.write("y\n");
-      }
-    }, 100);
-
-    proc.on("close", (code) => {
-      clearInterval(confirmInterval);
-      if (code !== 0) reject(new Error(`drizzle-kit pull failed with exit code ${code}`));
-      else resolve();
-    });
-  });
-}
 
 async function runPsql(sql, errorMessage = "SQL execution failed") {
   return new Promise((resolve, reject) => {
@@ -211,8 +173,9 @@ for (const sqlFile of pendingMigrations) {
 console.log("\n🔄 Syncing schema...");
 let schemaSynced = false;
 try {
-  await runDrizzlePull();
-  repairPulledSchema({ projectRoot, configPath: join(backendDir, "drizzle.config.ts") });
+  const configPath = join(backendDir, "drizzle.config.ts");
+  await runDrizzlePull({ projectRoot, configPath, env });
+  repairPulledSchema({ projectRoot, configPath });
   schemaSynced = true;
   console.log("\x1b[32m✓ All migrations applied and schema synced!\x1b[0m");
 } catch (error) {
