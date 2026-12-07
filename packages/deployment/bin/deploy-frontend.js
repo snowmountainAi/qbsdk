@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
 import { loadEnv, requireEnvVars, withPublicViteAliases, ROOT_DIR } from "./lib/common.js";
+import { runTar } from "./lib/tar-archive.js";
 
 loadEnv();
 
@@ -203,29 +204,17 @@ async function createArchive() {
 
   console.log(`   Running: tar ${args.join(" ")}`);
 
-  return new Promise((resolve) => {
-    const child = spawn("tar", args, {
-      cwd: ROOT_DIR,
-      stdio: "inherit",
-    });
-
-    child.on("close", (code) => {
-      if (code === 0 && existsSync(archivePath)) {
-        const sizeBytes = readFileSync(archivePath).length;
-        const sizeMB = (sizeBytes / 1024 / 1024).toFixed(1);
-        console.log(`Archive created successfully (${sizeMB} MB)`);
-        resolve({ success: true, archivePath });
-      } else {
-        console.error(`Archive creation failed with exit code ${code}`);
-        resolve({ success: false, error: `tar failed with exit code ${code}` });
-      }
-    });
-
-    child.on("error", (err) => {
-      console.error(`Archive creation error: ${err.message}`);
-      resolve({ success: false, error: err.message });
-    });
-  });
+  const result = await runTar(args, { cwd: ROOT_DIR, archivePath });
+  if (!result.success) {
+    console.error(`Archive creation failed with exit code ${result.code}`);
+    return { success: false, error: result.error };
+  }
+  if (result.outcome === "ok_with_changes") {
+    console.log("   Some files changed while they were being archived; the archive is complete and was kept.");
+  }
+  const sizeMB = (readFileSync(archivePath).length / 1024 / 1024).toFixed(1);
+  console.log(`Archive created successfully (${sizeMB} MB)`);
+  return { success: true, archivePath };
 }
 
 // ─── Step 3: Upload to Backend ──────────────────────────────────────────────
