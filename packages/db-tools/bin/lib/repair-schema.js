@@ -1,6 +1,6 @@
 // Repairs the schema.ts that `drizzle-kit pull` writes, so it type-checks.
 //
-// drizzle-kit pull emits two things that TypeScript rejects:
+// drizzle-kit pull emits three things that TypeScript rejects:
 //
 //  1. Columns whose database type it cannot parse (citext, ltree, vector, ...)
 //     come out as `unknown("col")` after a `// TODO: failed to parse database
@@ -12,6 +12,11 @@
 //     TS7024). For tables in a cycle, the extra-config callback is annotated
 //     `(table): PgTableExtraConfigValue[] => [` and in-cycle
 //     `.references(() => X.col)` become `.references((): AnyPgColumn => X.col)`.
+//
+//  3. A text column with an empty-string default (DEFAULT '') is written as
+//     `.default(')`, an unterminated string (TS1002): drizzle-kit's
+//     unescapeSingleQuotes turns the SQL literal '' into a single quote.
+//     It becomes `.default('')`.
 //
 // Column names, types, constraints and SQL are never changed. Running the
 // repair twice leaves the file byte-identical.
@@ -187,9 +192,20 @@ function ensurePgCoreImports(src, counts) {
   return src.replace(m[0], `import { ${[...specs, ...missing].join(", ")} } from "drizzle-orm/pg-core"${semi}`);
 }
 
+// `.default(')` is never valid TypeScript, so this cannot touch a real default.
+// The lookahead leaves a real ")" default, written `.default(')')`, alone.
+const EMPTY_DEFAULT_RE = /\.default\('\)(?!')/g;
+
+function fixEmptyStringDefaults(src, counts) {
+  return src.replace(EMPTY_DEFAULT_RE, () => {
+    counts.emptyStringDefaults += 1;
+    return ".default('')";
+  });
+}
+
 export function repairSchemaSource(src) {
-  const counts = { unknownColumns: 0, buildersAdded: 0, cycleCallbacksTyped: 0, cycleReferencesTyped: 0, importsAdded: 0 };
-  const step1 = replaceUnknownColumns(src, counts);
+  const counts = { emptyStringDefaults: 0, unknownColumns: 0, buildersAdded: 0, cycleCallbacksTyped: 0, cycleReferencesTyped: 0, importsAdded: 0 };
+  const step1 = replaceUnknownColumns(fixEmptyStringDefaults(src, counts), counts);
   let out = addBuilders(step1.out, step1.types, counts);
   out = annotateCycles(out, counts);
   out = ensurePgCoreImports(out, counts);
