@@ -101,3 +101,23 @@ test("unknown( without a type comment fails loudly", () => {
   const bad = `import { pgTable } from "drizzle-orm/pg-core"\n\nexport const a = pgTable("a", {\n\tx: unknown("x"),\n});\n`;
   assert.throws(() => repairSchemaSource(bad), SchemaRepairError);
 });
+
+test("an empty-string default drizzle-kit wrote as .default(') is closed", () => {
+  const src = `import { pgTable, text } from "drizzle-orm/pg-core"
+
+export const ticketMessages = pgTable("ticket_messages", {
+	body: text().default(').notNull(),
+	note: text().default('it\\'s'),
+	paren: text().default(')'),
+	empty: text().default(''),
+});
+`;
+  const { out, counts, changed } = repairSchemaSource(src);
+  assert.equal(changed, true);
+  assert.equal(counts.emptyStringDefaults, 1);
+  assert.ok(out.includes("body: text().default('').notNull(),"));
+  assert.ok(out.includes("note: text().default('it\\'s'),"));
+  assert.ok(out.includes("paren: text().default(')'),"));
+  assert.ok(out.includes("empty: text().default(''),"));
+  assert.equal(repairSchemaSource(out).changed, false);
+});

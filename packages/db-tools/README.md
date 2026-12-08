@@ -6,10 +6,10 @@ Database migration and seeding tools for QwikBuild projects. Runs SQL migrations
 
 ```bash
 # From GitHub release
-npm install https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.3/qwikbuild-qbsdk-db-tools-1.0.3.tgz
+npm install https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.4/qwikbuild-qbsdk-db-tools-1.0.4.tgz
 
 # Or add to package.json
-"@qwikbuild/qbsdk-db-tools": "https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.3/qwikbuild-qbsdk-db-tools-1.0.3.tgz"
+"@qwikbuild/qbsdk-db-tools": "https://github.com/snowmountainAi/qbsdk/releases/download/db-tools-v1.0.4/qwikbuild-qbsdk-db-tools-1.0.4.tgz"
 ```
 
 ## Commands
@@ -65,6 +65,8 @@ npx qb-db-pull
     becomes a `customType` builder defined at the top of the file, for example `qbCitext("email")`.
   - Tables whose foreign keys form a cycle get `(table): PgTableExtraConfigValue[] => [` and
     `.references((): AnyPgColumn => X.col)`, which removes TS7022/TS7024 implicit-`any` errors.
+  - A text column with an empty-string default (`DEFAULT ''`) is written by drizzle-kit as
+    `.default(')`, an unterminated string (TS1002). It becomes `.default('')`.
   - Column names, types, constraints and SQL are not changed, and a second run changes nothing.
   - Then, if `backend/package.json` (or the root `package.json`) has a `schema:fix` script, it runs
     with the schema path as its argument. Set `QB_DB_PULL_SKIP_APP_FIX=1` to skip it.
