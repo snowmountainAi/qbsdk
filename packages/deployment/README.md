@@ -6,13 +6,35 @@ Deployment tools for QwikBuild projects. Deploys Vercel backend servers, fronten
 
 ```bash
 # From GitHub release
-npm install https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.2.8/qwikbuild-qbsdk-deployment-3.2.8.tgz
+npm install https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.3.0/qwikbuild-qbsdk-deployment-3.3.0.tgz
 
 # Or add to package.json
-"@qwikbuild/qbsdk-deployment": "https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.2.8/qwikbuild-qbsdk-deployment-3.2.8.tgz"
+"@qwikbuild/qbsdk-deployment": "https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.3.0/qwikbuild-qbsdk-deployment-3.3.0.tgz"
 ```
 
 ## Commands
+
+### qb-deploy-aws
+
+For apps on the AWS template (`react-hono-aws-ts-postgres-v8`) in a QwikBuild install on AWS.
+The sandbox holds no AWS credentials: the command sends the code to AgentQ, which builds the
+backend image with CodeBuild and runs it as the app's ECS Fargate service. The app is served at
+`https://<slug>.apps.<domain>`, with `/api/*` going to the backend (`/api` removed).
+
+```bash
+npx qb-deploy-aws server     # build and roll out the backend, then sync backend/crons.json
+npx qb-deploy-aws frontend   # build with VITE_BACKEND_SERVER_URL=/api and publish (qb-deploy-frontend --full)
+npx qb-deploy-aws crons      # sync backend/crons.json only
+npx qb-deploy-aws status
+npx qb-deploy-aws logs [--since 1h] [--limit 200] [--build <id>]
+```
+
+Only the production tier exists on AWS for now; `--tier` (or `QB_TIER`) other than production is refused.
+
+`backend/crons.json` is `{"crons": [{"path": "/data/public/cron/<name>", "schedule": "<5-field UTC cron>"}]}`,
+at most 20 entries; it is checked before it is sent.
+
+**Required environment variables:** `AGENTQ_API_URL`, `URL_SLUG`, `DEPLOY_AUTH_TOKEN`.
 
 ### qb-deploy-server
 
