@@ -1,12 +1,13 @@
 {
   "name": "@qwikbuild/qbsdk-deployment",
-  "version": "3.2.8",
+  "version": "3.3.0",
   "description": "Deployment tools for QwikBuild projects - server, frontend, and communication template deployment",
   "type": "module",
   "bin": {
     "qb-deploy-server": "./bin/deploy-server.js",
     "qb-deploy-frontend": "./bin/deploy-frontend.js",
-    "qb-deploy-cron-and-comms": "./bin/deploy-cron-and-comms.js"
+    "qb-deploy-cron-and-comms": "./bin/deploy-cron-and-comms.js",
+    "qb-deploy-aws": "./bin/deploy-aws.js"
   },
   "scripts": {
     "test": "node --test"
@@ -33,6 +34,7 @@
   "keywords": [
     "deployment",
     "vercel",
+    "aws",
     "s3",
     "frontend",
     "qwikbuild"
