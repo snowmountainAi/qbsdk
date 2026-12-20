@@ -6,10 +6,10 @@ Deployment tools for QwikBuild projects. Deploys Vercel backend servers, fronten
 
 ```bash
 # From GitHub release
-npm install https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.3.0/qwikbuild-qbsdk-deployment-3.3.0.tgz
+npm install https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.4.0/qwikbuild-qbsdk-deployment-3.4.0.tgz
 
 # Or add to package.json
-"@qwikbuild/qbsdk-deployment": "https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.3.0/qwikbuild-qbsdk-deployment-3.3.0.tgz"
+"@qwikbuild/qbsdk-deployment": "https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.4.0/qwikbuild-qbsdk-deployment-3.4.0.tgz"
 ```
 
 ## Commands

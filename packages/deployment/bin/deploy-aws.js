@@ -17,8 +17,11 @@
 //   npx qb-deploy-aws logs [--since 1h] [--limit 200] [--build <id>]
 //   npx qb-deploy-aws help
 //
-// Only the production tier exists on AWS for now: --tier (or QB_TIER) may be
-// given but must be production.
+// Tiers: --tier (or QB_TIER) is production (the default), dev or staging. A tier
+// deploy goes to the app's own environment (<slug>--dev / <slug>--staging) once the
+// app has environments; AgentQ refuses it otherwise. The frontend of a tier is
+// published by AgentQ (dev on every frontend deploy, staging and production by Stage
+// and Ship), so `frontend` ignores the tier.
 //
 // Required env vars:
 //   AGENTQ_API_URL     - AgentQ backend base URL
@@ -32,7 +35,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadEnv, ROOT_DIR } from "./lib/common.js";
 
 const COMMANDS = ["server", "frontend", "crons", "status", "logs", "help"];
-const TIERS = ["production"];
+// Marker AgentQ checks for before it runs a tier deploy (AWS_TIERS).
+export const AWS_TIERS = ["production", "dev", "staging"];
+const TIERS = AWS_TIERS;
 const POLL_MS = 4000;
 const DEPLOY_TIMEOUT_MS = 30 * 60 * 1000;
 export const MAX_CRONS = 20;
@@ -84,7 +89,7 @@ export function normalizeTier(tier) {
   const t = (tier || "production").trim().toLowerCase();
   const n = t === "prod" ? "production" : t;
   if (!TIERS.includes(n)) {
-    throw new Error(`Tier "${tier}" is not available on AWS yet: apps run the production tier only`);
+    throw new Error(`Unknown tier "${tier}": use production, dev or staging`);
   }
   return n;
 }
@@ -119,7 +124,7 @@ export function validateCrons(raw) {
   return { crons };
 }
 
-function config() {
+function config(tier = "production") {
   const missing = ["AGENTQ_API_URL", "URL_SLUG", "DEPLOY_AUTH_TOKEN"].filter((k) => !process.env[k]);
   if (missing.length) {
     console.error(`Error: missing environment variables: ${missing.join(", ")}`);
@@ -128,11 +133,18 @@ function config() {
   return {
     base: `${process.env.AGENTQ_API_URL.replace(/\/+$/, "")}/projects/${encodeURIComponent(process.env.URL_SLUG)}/aws`,
     headers: { Authorization: `Bearer ${process.env.DEPLOY_AUTH_TOKEN}` },
+    tier,
   };
 }
 
+/** Add ?tier= for dev and staging; production sends none (older AgentQ accepts that). */
+export function withTier(path, tier) {
+  if (!tier || tier === "production") return path;
+  return `${path}${path.includes("?") ? "&" : "?"}tier=${encodeURIComponent(tier)}`;
+}
+
 async function api(cfg, path, init = {}) {
-  const res = await fetch(`${cfg.base}${path}`, { ...init, headers: { ...cfg.headers, ...(init.headers || {}) } });
+  const res = await fetch(`${cfg.base}${withTier(path, cfg.tier)}`, { ...init, headers: { ...cfg.headers, ...(init.headers || {}) } });
   const text = await res.text();
   let body;
   try { body = JSON.parse(text); } catch { body = { detail: text.slice(0, 500) }; }
@@ -186,7 +198,8 @@ export function createArchive(root = ROOT_DIR) {
 }
 
 async function deployServer(cfg) {
-  console.log("Deploying backend to the install's AWS (ECS Fargate)");
+  const where = cfg.tier && cfg.tier !== "production" ? ` (${cfg.tier} environment)` : "";
+  console.log(`Deploying backend to the install's AWS (ECS Fargate)${where}`);
   const archive = await createArchive();
   console.log(`Uploading ${(archive.length / 1024).toFixed(0)} KB of source`);
   const form = new FormData();
@@ -247,7 +260,10 @@ function run(cmd, args, env = {}) {
   });
 }
 
-async function deployFrontend() {
+async function deployFrontend(opts = {}) {
+  if (opts.tier && opts.tier !== "production") {
+    console.log("Note: a frontend deploy goes to dev when the app has environments; staging and production get theirs from Stage and Ship.");
+  }
   // Publishing is unchanged on AWS: build, then POST to /projects/<slug>/deploy-frontend.
   const script = join(dirname(fileURLToPath(import.meta.url)), "deploy-frontend.js");
   console.log("Deploying frontend (backend at /api on the app's hostname)");
@@ -323,8 +339,8 @@ export async function main(argv = process.argv.slice(2)) {
   }
   const { command, opts } = parsed;
   if (command === "help") return help();
-  if (command === "frontend") return await deployFrontend();
-  const cfg = config();
+  if (command === "frontend") return await deployFrontend(opts);
+  const cfg = config(opts.tier);
   try {
     if (command === "server") return await deployServer(cfg);
     if (command === "crons") return await syncCrons(cfg);

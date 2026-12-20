@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import {
-  parseArgs, normalizeTier, validateCrons, archivePaths, tarArgs, createArchive, MAX_CRONS,
+  parseArgs, normalizeTier, withTier, AWS_TIERS, validateCrons, archivePaths, tarArgs, createArchive, MAX_CRONS,
 } from "../bin/deploy-aws.js";
 
 test("parseArgs reads the command and options", () => {
@@ -24,14 +24,21 @@ test("parseArgs defaults to help and rejects unknown commands and options", () =
   assert.throws(() => parseArgs(["server", "extra"]), /Unexpected argument/);
 });
 
-test("only the production tier is accepted", () => {
+test("production, dev and staging are the tiers", () => {
+  assert.deepEqual(AWS_TIERS, ["production", "dev", "staging"]);
   assert.equal(normalizeTier(undefined), "production");
   assert.equal(normalizeTier("prod"), "production");
   assert.equal(normalizeTier(" Production "), "production");
-  assert.throws(() => normalizeTier("dev"), /production tier only/);
-  assert.equal(parseArgs(["server"], { QB_TIER: "production" }).opts.tier, "production");
-  assert.throws(() => parseArgs(["server"], { QB_TIER: "staging" }), /production tier only/);
-  assert.throws(() => parseArgs(["server", "--tier", "dev"]), /production tier only/);
+  assert.equal(normalizeTier("dev"), "dev");
+  assert.throws(() => normalizeTier("qa"), /Unknown tier/);
+  assert.equal(parseArgs(["server"], { QB_TIER: "staging" }).opts.tier, "staging");
+  assert.equal(parseArgs(["server", "--tier", "dev"], { QB_TIER: "staging" }).opts.tier, "dev");
+});
+
+test("a tier is sent as ?tier=, production sends nothing", () => {
+  assert.equal(withTier("/backend/deploy", "production"), "/backend/deploy");
+  assert.equal(withTier("/backend/deploy", "dev"), "/backend/deploy?tier=dev");
+  assert.equal(withTier("/backend/logs?since=1h", "staging"), "/backend/logs?since=1h&tier=staging");
 });
 
 test("validateCrons accepts good entries and normalizes spacing", () => {
