@@ -6,10 +6,10 @@ Deployment tools for QwikBuild projects. Deploys Vercel backend servers, fronten
 
 ```bash
 # From GitHub release
-npm install https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.3.0/qwikbuild-qbsdk-deployment-3.3.0.tgz
+npm install https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.4.0/qwikbuild-qbsdk-deployment-3.4.0.tgz
 
 # Or add to package.json
-"@qwikbuild/qbsdk-deployment": "https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.3.0/qwikbuild-qbsdk-deployment-3.3.0.tgz"
+"@qwikbuild/qbsdk-deployment": "https://github.com/snowmountainAi/qbsdk/releases/download/deployment-v3.4.0/qwikbuild-qbsdk-deployment-3.4.0.tgz"
 ```
 
 ## Commands
@@ -29,7 +29,7 @@ npx qb-deploy-aws status
 npx qb-deploy-aws logs [--since 1h] [--limit 200] [--build <id>]
 ```
 
-Only the production tier exists on AWS for now; `--tier` (or `QB_TIER`) other than production is refused.
+`--tier` (or `QB_TIER`) picks the environment: `production` (default), `dev` or `staging`. Dev and staging exist once the app's environments are enabled; their backends run as `<slug>--dev` / `<slug>--staging`. The frontend of a tier is published by AgentQ (dev on each frontend deploy, staging and production by Stage and Ship).
 
 `backend/crons.json` is `{"crons": [{"path": "/data/public/cron/<name>", "schedule": "<5-field UTC cron>"}]}`,
 at most 20 entries; it is checked before it is sent.
